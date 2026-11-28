@@ -90,7 +90,7 @@ def main(
 
     logs: "System", "Application" and/or "Security" (default System).
     event_ids / exclude_event_ids / sources / keywords: optional filters.
-    export_formats: "csv" and/or "json" files next to the reports.
+    export_formats: optional "csv", "xlsx" and/or "json" files next to reports.
     xml_mode: "per_event" (default), "combined" or "none".
     syslog: {"host": ..., "port": 514, "protocol": "udp"} to forward events.
 

@@ -5,6 +5,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from openpyxl import load_workbook
 
 from modules import internet_lookup
 from modules.dashboard_charts import score_band, timeline_svg
@@ -19,6 +20,7 @@ from modules.event_grouping import group_events
 from modules.exporters import (
     export_csv,
     export_events,
+    export_xlsx,
     forward_syslog,
     format_syslog_message,
     normalize_export_formats,
@@ -129,10 +131,14 @@ def test_security_summary():
 
 # ---- exports
 def test_normalize_export_formats():
-    assert normalize_export_formats("CSV, json,csv") == ("csv", "json")
+    assert normalize_export_formats("CSV, xlsx,json,csv") == (
+        "csv",
+        "xlsx",
+        "json",
+    )
     assert normalize_export_formats(None) == ()
     with pytest.raises(ValueError):
-        normalize_export_formats("xlsx")
+        normalize_export_formats("pdf")
 
 
 def test_csv_is_excel_safe(tmp_path):
@@ -144,13 +150,26 @@ def test_csv_is_excel_safe(tmp_path):
     assert rows[0]["EventID"] == "41"
 
 
+def test_xlsx_export_contains_event_rows_and_neutralizes_formulas(tmp_path):
+    event = make_event(message="=HYPERLINK(\"http://x\")")
+    path = export_xlsx([event], tmp_path / "events.xlsx")
+
+    worksheet = load_workbook(path, read_only=True, data_only=False)["Events"]
+    rows = list(worksheet.iter_rows(values_only=True))
+
+    assert rows[0][0] == "Time"
+    assert rows[1][4] == "41"
+    assert rows[1][12].startswith("'=")
+
+
 def test_export_events_formats_and_xml_modes(tmp_path):
     raw = [{"RawXML": "<Event><System/></Event>"}]
     files = export_events([make_event()], raw, tmp_path,
-                          formats=("csv", "json"), xml_mode="combined",
+                          formats=("csv", "xlsx", "json"),
+                          xml_mode="combined",
                           summary={"health_score": 90})
     names = {f.name for f in files}
-    assert {"events.csv", "events.json", "events.xml"} <= names
+    assert {"events.csv", "events.xlsx", "events.json", "events.xml"} <= names
     assert json.loads((tmp_path / "events.json").read_text("utf-8"))
     assert export_events([], [], tmp_path / "x", (), "none") == []
     with pytest.raises(ValueError):

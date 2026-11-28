@@ -70,7 +70,7 @@ def build_parser():
     parser.add_argument("--sources", help="Only these providers, comma list.")
     parser.add_argument("--keywords", help="Only events containing these words.")
     parser.add_argument("--export", default="",
-                        help="Extra files: csv, json (comma list).")
+                        help="Extra files: csv, xlsx, json (comma list).")
     parser.add_argument("--xml", choices=["per_event", "combined", "none"],
                         default="per_event", help="How raw XML is exported.")
     parser.add_argument("--syslog", metavar="HOST[:PORT]",

@@ -33,14 +33,16 @@ def test_local_run_passes_options_and_exit_zero(tmp_path, capsys):
     analyze = Recorder()
     code = cli.run_cli(
         ["--logs", "System,Security", "--hours", "6", "--levels", "error",
-         "--event-ids", "41,7000-7001", "--export", "csv", "--xml", "none",
+         "--event-ids", "41,7000-7001", "--export", "csv,xlsx", "--xml",
+         "none",
          "--output-dir", str(tmp_path)], analyze)
     call = analyze.calls[0]
     assert code == 0
     assert call["logs"] == ["System", "Security"]
     assert call["selected_levels"] == [2]
     assert call["event_ids"] == {41, 7000, 7001}
-    assert call["export_formats"] == ("csv",) and call["xml_mode"] == "none"
+    assert call["export_formats"] == ("csv", "xlsx")
+    assert call["xml_mode"] == "none"
     hours = (call["end_time"] - call["start_time"]).total_seconds() / 3600
     assert hours == pytest.approx(6)
     assert "health score 95" in capsys.readouterr().out
@@ -56,7 +58,7 @@ def test_fail_below_exit_code(tmp_path):
 @pytest.mark.parametrize("argv", [
     ["--levels", "loud"],
     ["--logs", "Setup"],
-    ["--export", "xlsx"],
+    ["--export", "pdf"],
     ["--event-ids", "x"],
     ["--hosts", "192.0.2.1"],                      # no user/password
     ["--hosts", "not-an-ip", "--user", "u"],

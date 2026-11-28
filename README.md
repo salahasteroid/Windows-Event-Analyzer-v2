@@ -53,8 +53,9 @@ Version 2.1.0
   default
 - Filter the result pane by level after analysis, and stop collection or
   processing with the Stop button or the Esc key
-- Run unattended from the command line / Task Scheduler with filters, CSV/JSON/
-  XML export, syslog forwarding, e-mail and a health-score exit code
+- Run unattended from the command line / Task Scheduler with filters, CSV,
+  Excel and JSON exports, raw XML, syslog forwarding, e-mail and a health-score
+  exit code
 - **Test connection** button for remote computers before a run
 - Query up to 20 authorized remote computers by IP using a local or domain
   account; collection runs concurrently for up to five computers
@@ -340,15 +341,19 @@ Application and Security. From source or the command line use
 All given filters must match. Repeated events are also collapsed into a
 *Summary of repeated events* table at the top of `event_report.html`.
 
-**Exports** (command line): `--export csv,json` writes `events.csv` (UTF-8
-with BOM, opens correctly in Excel, formulas neutralized) and `events.json`.
+**Exports:** In the app, select CSV, Excel (`.xlsx`) and/or JSON before
+starting an analysis. The HTML reports and raw event XML are also written
+automatically to the reports folder.
+
+From the command line, `--export csv,xlsx,json` writes `events.csv` (UTF-8
+with BOM, formulas neutralized), `events.xlsx` and `events.json`.
 `--xml per_event|combined|none` chooses between one XML file per event (the
 original behavior and still the default), a single `events.xml`, or none.
 `--syslog host[:port] --syslog-protocol udp|tcp` forwards each analyzed event
 to a syslog/SIEM server as an RFC 5424 message. Excel `.xlsx` is not
-produced; the CSV file is meant for that. For a PDF, open `event_report.html`
-or `dashboard.html` and use the browser's *Print to PDF* (print styles are
-included).
+produced by default; select it with `xlsx` in `--export`. For a PDF, open
+`event_report.html` or `dashboard.html` and use the browser's *Print to PDF*
+(print styles are included).
 
 ## Event-specific findings and support file
 

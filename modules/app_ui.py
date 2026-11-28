@@ -25,6 +25,7 @@ from tkinter.scrolledtext import ScrolledText
 
 from modules.diagnostics import short_error, write_diagnostics
 from modules.event_channels import SUPPORTED_LOGS
+from modules.exporters import EXPORT_FORMATS
 from modules.paths import get_reports_dir
 from modules.remote_check import check_remote_connection
 from modules.remote_summary import generate_remote_summary
@@ -88,6 +89,35 @@ class EventAnalyzerApp:
 
         toolbar = Frame(root, padx=12, pady=12)
         toolbar.pack(fill="x")
+
+        export_frame = LabelFrame(
+            root,
+            text="Optional event exports (saved in the Reports folder)",
+            padx=12,
+            pady=4,
+        )
+        export_frame.pack(fill="x", padx=12, pady=(0, 8))
+        self.export_format_vars = {}
+        self.export_format_checkbuttons = []
+        export_labels = {
+            "csv": "CSV",
+            "xlsx": "Excel (.xlsx)",
+            "json": "JSON",
+        }
+        for export_format in EXPORT_FORMATS:
+            variable = BooleanVar(value=False)
+            checkbutton = Checkbutton(
+                export_frame,
+                text=export_labels[export_format],
+                variable=variable,
+            )
+            checkbutton.pack(side="left", padx=(0, 10))
+            self.export_format_vars[export_format] = variable
+            self.export_format_checkbuttons.append(checkbutton)
+        Label(
+            export_frame,
+            text="HTML reports and raw event XML are generated automatically.",
+        ).pack(side="left")
 
         self.live_button = Button(
             toolbar,
@@ -529,6 +559,11 @@ class EventAnalyzerApp:
             )
             return
         self.selected_logs = selected_logs
+        selected_export_formats = tuple(
+            export_format
+            for export_format, variable in self.export_format_vars.items()
+            if variable.get()
+        )
         os.environ["WEA_LANGUAGE"] = (
             "ar" if self.arabic_report.get() else "en"
         )
@@ -618,6 +653,7 @@ class EventAnalyzerApp:
                 remote_options,
                 remote_targets,
                 self.cancellation_event,
+                selected_export_formats,
             ),
             daemon=True,
         )
@@ -632,7 +668,8 @@ class EventAnalyzerApp:
         selected_levels,
         remote_options,
         remote_targets,
-        cancellation_event
+        cancellation_event,
+        export_formats=(),
     ):
         writer = _QueueWriter(self.output_queue)
 
@@ -646,6 +683,7 @@ class EventAnalyzerApp:
                         remote_options,
                         remote_targets,
                         cancellation_event,
+                        export_formats=export_formats,
                     )
                     return
 
@@ -663,6 +701,7 @@ class EventAnalyzerApp:
                         self.signal_collection_finished
                     ),
                     logs=self._logs(),
+                    export_formats=export_formats,
                 )
         except Exception:
             self.output_queue.put(("event_level", None))
@@ -710,6 +749,7 @@ class EventAnalyzerApp:
         remote_options,
         remote_targets,
         cancellation_event,
+        export_formats=(),
     ):
         collected_events = {}
         failures = []
@@ -800,6 +840,7 @@ class EventAnalyzerApp:
                     collected_events=collected_events[target],
                     output_dir=host_reports,
                     logs=self._logs(),
+                    export_formats=export_formats,
                 )
             except Exception as error:
                 host_results.append(
@@ -1042,6 +1083,8 @@ class EventAnalyzerApp:
         self.forget_remote_button.configure(state=state)
         self.test_remote_button.configure(state=state)
         for checkbutton in self.log_checkbuttons:
+            checkbutton.configure(state=state)
+        for checkbutton in self.export_format_checkbuttons:
             checkbutton.configure(state=state)
         self.reports_button.configure(state=state)
         self.dashboard_button.configure(state=state)

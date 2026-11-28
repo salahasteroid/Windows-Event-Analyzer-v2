@@ -7,10 +7,12 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 
+from openpyxl import Workbook
+
 from modules.event_data import get_event_data_value
 
 
-EXPORT_FORMATS = ("csv", "json")
+EXPORT_FORMATS = ("csv", "xlsx", "json")
 XML_MODES = ("none", "combined", "per_event")
 
 _EVENT_NAMESPACE = "http://schemas.microsoft.com/win/2004/08/events/event"
@@ -129,6 +131,27 @@ def export_csv(report_events, path):
     return path
 
 
+def export_xlsx(report_events, path):
+    """Write one spreadsheet row per event, with spreadsheet formulas neutralized."""
+
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    workbook = Workbook(write_only=True)
+    worksheet = workbook.create_sheet("Events")
+    worksheet.append(CSV_COLUMNS)
+
+    for event in report_events:
+        row = _event_row(event)
+        worksheet.append([
+            _safe_csv(row[column])
+            for column in CSV_COLUMNS
+        ])
+
+    workbook.save(path)
+    return path
+
+
 def export_json(report_events, path, summary=None):
     """Events (without raw XML) plus an optional run summary."""
 
@@ -233,6 +256,9 @@ def export_events(
 
     if "csv" in formats:
         written.append(export_csv(report_events, output_dir / "events.csv"))
+
+    if "xlsx" in formats:
+        written.append(export_xlsx(report_events, output_dir / "events.xlsx"))
 
     if "json" in formats:
         written.append(
