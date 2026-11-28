@@ -6,14 +6,18 @@ Exit codes: 0 finished, 1 health score below --fail-below,
 
 import argparse
 import io
+import json
 import os
 import smtplib
 import ssl
 import sys
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from pathlib import Path
 
+from modules.diagnostics import write_diagnostics
 from modules.event_channels import SUPPORTED_LOGS
 from modules.event_filter import parse_event_ids, split_list
 from modules.exporters import normalize_export_formats
@@ -82,6 +86,10 @@ def build_parser():
     parser.add_argument("--smtp-password-env", default="WEA_SMTP_PASSWORD")
     parser.add_argument("--fail-below", type=int, metavar="SCORE",
                         help="Exit with code 1 if the health score is lower.")
+    parser.add_argument("--language", choices=["en", "ar"],
+                        help="Language of the event report (default en).")
+    parser.add_argument("--webhook", metavar="URL",
+                        help="Post a summary to a Teams/Slack-style webhook.")
     parser.add_argument("--quiet", action="store_true",
                         help="Print only the result lines.")
     return parser
@@ -159,6 +167,52 @@ def send_email(args, subject, body, attachment, smtp_class=smtplib.SMTP,
         server.send_message(message)
 
 
+def webhook_text(done, failed, fail_below=None):
+    """One readable message listing every computer, worst first."""
+
+    lines = ["Windows Event Analyzer"]
+
+    for result in sorted(done, key=lambda r: r["summary"]["health_score"]):
+        summary = result["summary"]
+        flag = (
+            " (below threshold)"
+            if fail_below is not None and summary["health_score"] < fail_below
+            else ""
+        )
+        lines.append(
+            f"{result['computer']}: score {summary['health_score']}, "
+            f"{summary['critical']} critical, {summary['high']} high{flag}"
+        )
+
+    for result in failed:
+        lines.append(f"{result['computer']}: NOT analyzed ({result['error']})")
+
+    return "\n".join(lines)
+
+
+def send_webhook(url, text, opener=urllib.request.urlopen):
+    """POST {"text": ...} as JSON. https is required except for localhost."""
+
+    parts = urllib.parse.urlsplit(url)
+    local = parts.hostname in ("localhost", "127.0.0.1", "::1")
+
+    if parts.scheme != "https" and not (parts.scheme == "http" and local):
+        raise ValueError("The webhook address must start with https://")
+
+    request = urllib.request.Request(
+        url,
+        data=json.dumps({"text": text}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    with opener(request, timeout=15) as response:
+        status = getattr(response, "status", 200)
+
+    if status >= 300:
+        raise OSError(f"server answered {status}")
+
+
 def _ensure_streams():
     """A windowed .exe has no console; keep print() from failing."""
 
@@ -177,20 +231,22 @@ def _ensure_streams():
     return log
 
 
-def run_cli(argv, analyze, environ=None, smtp_class=smtplib.SMTP):
+def run_cli(argv, analyze, environ=None, smtp_class=smtplib.SMTP,
+            webhook_opener=urllib.request.urlopen):
     """Parse arguments, run the analysis and return an exit code."""
 
     environ = os.environ if environ is None else environ
     log = _ensure_streams()
 
     try:
-        return _run(argv, analyze, environ, smtp_class)
+        return _run(argv, analyze, environ, smtp_class, webhook_opener)
     finally:
         if log is not None:
             log.close()
 
 
-def _run(argv, analyze, environ, smtp_class):
+def _run(argv, analyze, environ, smtp_class,
+         webhook_opener=urllib.request.urlopen):
 
     try:
         args = build_parser().parse_args(argv)
@@ -254,6 +310,7 @@ def _run(argv, analyze, environ, smtp_class):
         export_formats=formats,
         xml_mode=args.xml,
         syslog=syslog,
+        language=args.language,
     )
     reports_dir = Path(args.output_dir) if args.output_dir else get_reports_dir()
 
@@ -293,6 +350,15 @@ def _run(argv, analyze, environ, smtp_class):
                             "error": None if summary else "no result"})
         except Exception as error:
             print(f"{name}: failed - {error}")
+            try:
+                import traceback
+
+                path = write_diagnostics(
+                    reports_dir, traceback.format_exc(), {"Computer": name}
+                )
+                print(f"Support file: {path}")
+            except OSError:
+                pass
             results.append({"computer": name, "summary": None,
                             "error": str(error)})
 
@@ -330,6 +396,14 @@ def _run(argv, analyze, environ, smtp_class):
             print("Email sent.")
         except Exception as error:
             print(f"Email failed: {error}")
+
+    if args.webhook and done:
+        try:
+            send_webhook(args.webhook, webhook_text(done, failed, args.fail_below),
+                         opener=webhook_opener)
+            print("Webhook sent.")
+        except Exception as error:
+            print(f"Webhook failed: {error}")
 
     if not done:
         return 2

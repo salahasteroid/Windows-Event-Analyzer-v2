@@ -158,6 +158,17 @@
             "If every value is 0, suspect power: unplugged or drained battery, power cut, faulty or weak power supply, or a hard hang.",
             "Check what changed just before: drivers, updates or new services (Event 7045) installed shortly before the first restart.",
             "Check CPU/GPU temperatures and test RAM if restarts keep happening with no stop code."
+        ],
+        "reference": "https://learn.microsoft.com/troubleshoot/windows-client/performance/event-id-41-restart",
+        "verified": "2026-11-28",
+        "name_ar": "إعادة تشغيل غير متوقعة (Kernel-Power)",
+        "cause_ar": "أُعيد تشغيل الجهاز دون إغلاق سليم: توقف عن الاستجابة أو حدثت شاشة زرقاء أو انقطعت الكهرباء.",
+        "solutions_ar": [
+            "افتح الحدث واقرأ BugcheckCode: إذا لم تكن القيمة 0 فقد حدثت شاشة زرقاء؛ حوّل الرقم من عشري إلى سداسي عشري (مثال 159 = 0x9F) وابحث عن رمز التوقف، وراجع الحدث 1001 القريب.",
+            "إذا كانت PowerButtonTimestamp غير صفر فقد أُجبر الجهاز على الإغلاق بزر الطاقة (غالبًا لأنه كان متجمدًا).",
+            "إذا كانت كل القيم صفرًا فاشتبه بالطاقة: انقطاع الكهرباء، أو بطارية، أو مصدر طاقة ضعيف أو معطل، أو تجمّد كامل.",
+            "راجع ما تغيّر قبل المشكلة مباشرة: تعريفات أو تحديثات أو خدمات جديدة (الحدث 7045).",
+            "افحص حرارة المعالج وكرت الشاشة واختبر الذاكرة إذا تكررت المشكلة دون رمز توقف."
         ]
     },
     "43": {
@@ -228,8 +239,20 @@
         "cause": "File system corruption",
         "severity": 90,
         "solutions": [
-            "Run CHKDSK /F",
-            "Verify disk health"
+            "Run chkdsk /scan first (read-only), then chkdsk /f /r from an administrator prompt to repair bad sectors; the volume may need a restart to be checked.",
+            "Verify that the underlying disk hardware is healthy; if there is any sign of a structural problem, Microsoft advises replacing the disk as soon as possible (for a SAN LUN, check access to the SAN).",
+            "Update the storage drivers and firmware (RAID/SCSI controller, HBA) and remove or update filter drivers such as old antivirus or backup drivers.",
+            "Make sure you have a current backup before repairing; repeated events mean the problem is not fixed."
+        ],
+        "reference": "https://learn.microsoft.com/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors",
+        "verified": "2026-11-28",
+        "name_ar": "تلف في نظام الملفات NTFS",
+        "cause_ar": "اكتشف ويندوز أن بنية نظام الملفات على القرص تالفة.",
+        "solutions_ar": [
+            "شغّل chkdsk /scan أولًا (قراءة فقط) ثم chkdsk /f /r من موجه أوامر المسؤول؛ قد يحتاج الأمر إلى إعادة تشغيل.",
+            "تأكد من سلامة القرص؛ وتنصح مايكروسوفت باستبداله فورًا إذا ظهرت علامة على مشكلة في البنية.",
+            "حدّث تعريفات وبرمجيات المتحكم في التخزين وأزل تعريفات التصفية القديمة.",
+            "خذ نسخة احتياطية قبل الإصلاح؛ تكرار الحدث يعني أن المشكلة لم تُحل."
         ]
     },
     "104": {
@@ -257,7 +280,9 @@
                 "Check SMART status and device firmware",
                 "Update storage controller driver",
                 "Check cables, power and drive health"
-            ]
+            ],
+            "reference": "https://learn.microsoft.com/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors",
+            "verified": "2026-11-28"
         },
         {
             "name": "Time service: domain peer unavailable",
@@ -298,7 +323,9 @@
             "Check SMART status",
             "Check cables, backplane and controller",
             "Update storage driver and firmware"
-        ]
+        ],
+        "reference": "https://learn.microsoft.com/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors",
+        "verified": "2026-11-28"
     },
     "154": {
         "name": "Disk I/O failed (hardware error)",
@@ -323,7 +350,9 @@
         "solutions": [
             "Check cables, the enclosure and power",
             "Check the storage controller"
-        ]
+        ],
+        "reference": "https://learn.microsoft.com/troubleshoot/windows-server/backup-and-storage/troubleshoot-data-corruption-and-disk-errors",
+        "verified": "2026-11-28"
     },
     "161": {
         "name": "Crash dump creation failed",
@@ -432,12 +461,22 @@
         "sources": [
             "Microsoft-Windows-GroupPolicy"
         ],
-        "cause": "Group Policy could not be processed because the domain controller was not reachable",
+        "cause": "Group Policy could not be processed because the domain controller was not reachable. Often a transient start-up condition: Windows retries and logs a success later",
         "severity": 40,
         "solutions": [
-            "Check network connectivity and DNS",
-            "Check that the computer can reach a domain controller",
-            "Run gpupdate /force after fixing connectivity"
+            "If a Group Policy success event follows later and everything works, nothing more is needed.",
+            "If it persists: check network connectivity and DNS, and that LDAP port 389 to the domain controller is not blocked (a firewall can block it).",
+            "Run gpupdate /force after connectivity is fixed; enable the gpsvc debug log (%windir%\\debug\\usermode\\gpsvc.log) to see why it failed.",
+            "If it happens only at startup, a policy can make Windows wait for the network: 'Specify startup policy processing wait time' (Computer Configuration > Administrative Templates > System > Group Policy)."
+        ],
+        "reference": "https://learn.microsoft.com/troubleshoot/windows-server/group-policy/applying-group-policy-troubleshooting-guidance",
+        "verified": "2026-11-28",
+        "name_ar": "تعذّرت معالجة سياسات المجموعة",
+        "cause_ar": "لم تتم معالجة سياسات المجموعة لأن وحدة التحكم بالنطاق لم تكن متاحة؛ وغالبًا حالة مؤقتة عند بدء التشغيل.",
+        "solutions_ar": [
+            "إذا ظهر لاحقًا حدث نجاح لسياسات المجموعة وكل شيء يعمل فلا حاجة لإجراء.",
+            "إذا استمر: افحص الشبكة وDNS وتأكد أن المنفذ 389 (LDAP) إلى وحدة التحكم غير محجوب.",
+            "شغّل gpupdate /force بعد إصلاح الاتصال، وفعّل سجل gpsvc لمعرفة سبب الفشل."
         ]
     },
     "2013": {
@@ -483,12 +522,22 @@
         "sources": [
             "NETLOGON"
         ],
-        "cause": "The computer could not set up a secure session with a domain controller",
-        "severity": 65,
+        "cause": "The computer could not set up a secure session with a domain controller. At startup this is often harmless: the network was not ready yet, and Windows retries once it is",
+        "severity": 45,
         "solutions": [
-            "Check network connectivity and DNS",
-            "Check that a domain controller is reachable",
-            "Check that the computer account is valid"
+            "If users can log on to the domain normally and it only appears right after startup, Microsoft says it can be safely ignored.",
+            "If it repeats while the PC is running: check the network cable/Wi-Fi, the DNS servers in ipconfig /all, and that the firewall allows UDP 389 (LDAP) and UDP 53 (DNS) to the domain controller.",
+            "Run nltest /dsgetdc:<domain> /force /kdc: if it returns no domain controller there is a network, DNS or domain problem.",
+            "For slow startup links (802.1X, Gigabit adapters): update the network driver or enable PortFast on the switch port."
+        ],
+        "reference": "https://learn.microsoft.com/troubleshoot/windows-server/group-policy/netlogon-event-id-5719-or-group-policy-event-1129",
+        "verified": "2026-11-28",
+        "name_ar": "تعذّر الاتصال الآمن بوحدة التحكم بالنطاق",
+        "cause_ar": "لم يستطع الجهاز إنشاء جلسة آمنة مع وحدة التحكم بالنطاق. عند بدء التشغيل يكون الأمر غالبًا غير ضار لأن الشبكة لم تكن جاهزة بعد.",
+        "solutions_ar": [
+            "إذا كان المستخدمون يسجلون الدخول بشكل طبيعي ويظهر الحدث بعد التشغيل فقط فيمكن تجاهله بأمان.",
+            "إذا تكرر أثناء العمل: افحص الشبكة وخوادم DNS في ipconfig /all وتأكد أن الجدار الناري يسمح بالمنفذين UDP 389 وUDP 53.",
+            "شغّل nltest /dsgetdc:<النطاق> /force /kdc: إن لم يُرجع وحدة تحكم فهناك مشكلة في الشبكة أو DNS أو النطاق."
         ]
     },
     "5805": {
@@ -537,6 +586,15 @@
             "Look at the same time for Event 41 (Kernel-Power) and Event 1001 (blue screen): 1001 means a crash; 41 with no 1001 usually means power loss or a forced power-off.",
             "Event 1074 just before means someone or something restarted it on purpose, so this is not a fault.",
             "If it repeats: check the power supply/UPS and mains, then drivers and hardware (RAM, disk)."
+        ],
+        "reference": "https://learn.microsoft.com/troubleshoot/windows-server/performance/troubleshoot-unexpected-reboots-system-event-logs",
+        "verified": "2026-11-28",
+        "name_ar": "الإغلاق السابق كان غير متوقع",
+        "cause_ar": "سجّل ويندوز أن آخر إغلاق للجهاز لم يكن سليمًا.",
+        "solutions_ar": [
+            "ابحث في نفس الوقت عن الحدث 41 والحدث 1001: وجود 1001 يعني شاشة زرقاء، وحدث 41 دونه يعني غالبًا انقطاع كهرباء أو إغلاقًا بالقوة.",
+            "إذا ظهر الحدث 1074 قبله فقد أُعيد التشغيل عمدًا وليس عطلًا.",
+            "إذا تكرر: افحص مصدر الطاقة وجهاز UPS والكهرباء، ثم التعريفات والعتاد (الذاكرة والقرص)."
         ]
     },
     "6013": {
@@ -563,6 +621,16 @@
             "\"Logon failure\": the service account's password changed or it lacks the 'Log on as a service' right (check secpol.msc and Group Policy).",
             "\"The system cannot find the file specified\" or \"Access is denied\": the service program is missing, renamed or blocked; repair the application and check file permissions.",
             "Check events from the service's own provider and the Application log at the same time."
+        ],
+        "reference": "https://learn.microsoft.com/troubleshoot/windows-server/system-management-components/service-not-start-events-7000-7011-time-out-error",
+        "verified": "2026-11-28",
+        "name_ar": "فشل تشغيل خدمة",
+        "cause_ar": "لم تبدأ إحدى الخدمات، وسبب الفشل مكتوب في نص الحدث.",
+        "solutions_ar": [
+            "اقرأ سبب الفشل في نص الحدث فهو يحدد المشكلة.",
+            "عبارة «لم تستجب في الوقت المناسب»: الخدمة بطيئة في البدء؛ كحل مؤقت ارفع قيمة ServicesPipeTimeout (الافتراضي 30000 مللي ثانية) تدريجيًا ثم أعد التشغيل.",
+            "«فشل تسجيل الدخول»: كلمة مرور حساب الخدمة تغيّرت أو ينقصه حق «Log on as a service».",
+            "«الملف غير موجود» أو «تم رفض الوصول»: ملف الخدمة مفقود أو مُعاد تسميته أو محجوب؛ أصلح البرنامج وافحص الصلاحيات."
         ]
     },
     "7001": {
@@ -600,7 +668,9 @@
         "solutions": [
             "Check the service for hangs or high load",
             "Check events from the service's own provider"
-        ]
+        ],
+        "reference": "https://learn.microsoft.com/troubleshoot/windows-server/system-management-components/service-not-start-events-7000-7011-time-out-error",
+        "verified": "2026-11-28"
     },
     "7022": {
         "name": "Service hung on starting",
@@ -674,6 +744,13 @@
         "solutions": [
             "Identify the service in the event text",
             "Check the Application log and the service's own logs"
+        ],
+        "name_ar": "توقفت خدمة بشكل غير متوقع",
+        "cause_ar": "أُغلقت إحدى الخدمات فجأة دون أن تُوقف بشكل طبيعي.",
+        "solutions_ar": [
+            "حدد اسم الخدمة من الحدث وابحث في سجل التطبيقات عن خطأ مرتبط بها في الوقت نفسه.",
+            "حدّث البرنامج المرتبط بالخدمة وتأكد من توفر ذاكرة ومساحة قرص كافيتين.",
+            "إذا تكرر فاضبط إجراءات الاسترداد للخدمة وراجع مورّد البرنامج."
         ]
     },
     "7036": {
@@ -722,6 +799,13 @@
         "solutions": [
             "Confirm the installation was expected",
             "Check the service name and file path for anything unfamiliar"
+        ],
+        "name_ar": "تثبيت خدمة جديدة",
+        "cause_ar": "جرى تثبيت خدمة جديدة على الجهاز.",
+        "solutions_ar": [
+            "تأكد أن التثبيت كان متوقعًا (برنامج أو تعريف تم تثبيته عمدًا).",
+            "راجع مسار الملف: الخدمات التي تعمل من مجلدات المستخدم أو عبر PowerShell/cmd علامة شائعة على برمجيات خبيثة.",
+            "إذا لم تتعرف عليها فعطّلها وافحص الجهاز."
         ]
     },
     "10010": {
@@ -748,6 +832,15 @@
             "Do not change DCOM permissions just to silence it; Microsoft does not recommend that and it can cause side effects.",
             "Investigate only if an application or service fails at the same time; the APPID and CLSID in the event identify the component.",
             "To hide them from view, filter them out in Event Viewer (or use --exclude-event-ids 10016 in this tool)."
+        ],
+        "reference": "https://learn.microsoft.com/troubleshoot/windows-client/application-management/event-10016-logged-when-accessing-dcom",
+        "verified": "2026-11-28",
+        "name_ar": "تحذير صلاحيات DCOM (غالبًا غير مؤثر)",
+        "cause_ar": "طلب أحد مكونات ويندوز صلاحية DCOM لا يملكها. تصف مايكروسوفت هذا السلوك بأنه متوقع ومقصود: يعيد الكود المحاولة بإعدادات أخرى فينجح.",
+        "solutions_ar": [
+            "في الغالب لا يلزم أي إجراء: تقول مايكروسوفت إنه يمكن تجاهل هذه الأحداث بأمان.",
+            "لا تغيّر صلاحيات DCOM لمجرد إخفاء التحذير؛ مايكروسوفت لا توصي بذلك وقد يسبب مشاكل.",
+            "افحص الأمر فقط إذا فشل تطبيق أو خدمة في الوقت نفسه؛ ويحدد APPID وCLSID في الحدث المكوّن المعني."
         ]
     },
     "36874": {
@@ -795,9 +888,19 @@
         "cause": "An account failed to log on (wrong password, unknown user, locked or disabled account)",
         "severity": 35,
         "solutions": [
-            "Check the account name and the source address in the event data",
-            "Look for many failures from one source (password guessing)",
-            "Check for services or scheduled tasks using an old password"
+            "Read Logon Type, the account name, the source address and the failure reason (SubStatus) in the event data; this tool lists them under 'What this event says'.",
+            "One or a few failures are often normal: for example a remote WMI query first tries pass-through credentials, and Microsoft says that event can be safely ignored.",
+            "Many failures from one source address or against many accounts point to password guessing; block or investigate the source.",
+            "Failures repeating on a schedule usually mean a service, scheduled task or mapped drive using an old password.",
+            "If the reason is an unknown user or bad password for a disabled account (0xC0000072) something still uses that account."
+        ],
+        "name_ar": "فشل تسجيل دخول",
+        "cause_ar": "فشلت محاولة تسجيل دخول (كلمة مرور خاطئة أو مستخدم غير موجود أو حساب مقفل أو معطل).",
+        "solutions_ar": [
+            "اقرأ نوع الدخول واسم الحساب وعنوان المصدر وسبب الفشل في بيانات الحدث.",
+            "فشل واحد أو قليل قد يكون طبيعيًا (مثلًا استعلام WMI عن بُعد يجرب أولًا بيانات الاعتماد الحالية).",
+            "فشل كثير من مصدر واحد أو ضد حسابات كثيرة يدل على تخمين كلمات المرور؛ احجب المصدر وحقق فيه.",
+            "تكرار الفشل بجدول منتظم يعني خدمة أو مهمة مجدولة تستخدم كلمة مرور قديمة."
         ]
     },
     "4740": {
@@ -808,9 +911,18 @@
         "cause": "An account was locked out after too many failed logons",
         "severity": 55,
         "solutions": [
-            "Find the computer causing the failed logons (caller computer in the event data)",
-            "Check for old saved passwords, mapped drives and services",
-            "Unlock the account after fixing the cause"
+            "Open the event on the domain controller and read Caller Computer Name: that computer is sending the bad passwords.",
+            "On that computer check scheduled tasks, services, IIS application pools, mapped drives and Credential Manager for a saved old password.",
+            "Microsoft's Account Lockout and Management Tools (LockoutStatus.exe) show which domain controller recorded the lockout.",
+            "Do not raise the lockout threshold to hide the problem; find the source first, then unlock the account."
+        ],
+        "name_ar": "قفل حساب مستخدم",
+        "cause_ar": "قُفل الحساب بعد محاولات دخول فاشلة كثيرة.",
+        "solutions_ar": [
+            "افتح الحدث على وحدة التحكم بالنطاق واقرأ Caller Computer Name: هذا الجهاز هو مصدر كلمات المرور الخاطئة.",
+            "على ذلك الجهاز افحص المهام المجدولة والخدمات ومجمعات تطبيقات IIS والأقراص المربوطة ومدير بيانات الاعتماد بحثًا عن كلمة مرور قديمة.",
+            "أداة LockoutStatus.exe من مايكروسوفت تُظهر أي وحدة تحكم سجّلت القفل.",
+            "لا ترفع حد القفل لإخفاء المشكلة؛ ابحث عن المصدر أولًا ثم افتح الحساب."
         ]
     },
     "4720": {

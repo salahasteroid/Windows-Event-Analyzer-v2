@@ -3,15 +3,19 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from modules.event_data import format_event_data_item
+from modules.i18n import (
+    default_language, language as current_language, pick, reset_language,
+    set_language, tr
+)
 from modules.paths import get_reports_dir
 from modules.time_range import parse_event_time
 
 SEVERITY_ORDER = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 
-CONFIDENCE_LABELS = {
-    "high": "Matches this event",
-    "medium": "Related - check it fits",
-    "low": "Possibly related",
+CONFIDENCE_KEYS = {
+    "high": "conf_high",
+    "medium": "conf_medium",
+    "low": "conf_low",
 }
 
 REPORT_STYLE = """
@@ -35,17 +39,17 @@ a { color:var(--link); }
   padding:4px 12px; font-size:.9rem; }
 .start { background:var(--card); border:1px solid var(--line); border-radius:10px;
   padding:12px 18px; }
-.start ol { margin:6px 0 0; padding-left:22px; }
+.start ol { margin:6px 0 0; padding-inline-start:22px; }
 .card { background:var(--card); border:1px solid var(--line);
-  border-left:6px solid var(--line); border-radius:10px; margin:14px 0;
+  border-inline-start:6px solid var(--line); border-radius:10px; margin:14px 0;
   padding:14px 18px; }
-.card.sev-critical { border-left-color:var(--critical); }
-.card.sev-high { border-left-color:var(--high); }
-.card.sev-medium { border-left-color:var(--medium); }
-.card.sev-low { border-left-color:var(--low); }
+.card.sev-critical { border-inline-start-color:var(--critical); }
+.card.sev-high { border-inline-start-color:var(--high); }
+.card.sev-medium { border-inline-start-color:var(--medium); }
+.card.sev-low { border-inline-start-color:var(--low); }
 .card header { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
 .card h3 { margin:0; font-size:1.1rem; flex:1 1 280px; }
-.badge { font-size:.75rem; font-weight:700; letter-spacing:.04em; color:#fff;
+.badge { font-size:.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#fff;
   padding:2px 10px; border-radius:999px; background:var(--muted); }
 .badge.critical { background:var(--critical); } .badge.high { background:var(--high); }
 .badge.medium { background:var(--medium); } .badge.low { background:var(--low); }
@@ -54,15 +58,15 @@ a { color:var(--link); }
 .card h4 { margin:14px 0 4px; font-size:.82rem; text-transform:uppercase;
   letter-spacing:.05em; color:var(--muted); }
 .card p { margin:4px 0; }
-.card ol, .card ul { margin:4px 0; padding-left:22px; }
+.card ol, .card ul { margin:4px 0; padding-inline-start:22px; }
 .card li { margin:3px 0; }
 .learn { background:var(--soft); border-radius:8px; padding:10px 14px; }
 .note { color:var(--muted); font-size:.88rem; }
 .pill { display:inline-block; font-size:.75rem; border:1px solid var(--line);
-  border-radius:999px; padding:1px 8px; margin-left:6px; }
+  border-radius:999px; padding:1px 8px; margin-inline-start:6px; }
 details { margin-top:12px; } summary { cursor:pointer; color:var(--muted); }
 table { border-collapse:collapse; margin:8px 0; }
-th, td { border:1px solid var(--line); padding:4px 10px; text-align:left;
+th, td { border:1px solid var(--line); padding:4px 10px; text-align:start;
   vertical-align:top; }
 pre { white-space:pre-wrap; word-break:break-word; background:var(--soft);
   padding:8px 10px; border-radius:6px; margin:6px 0; }
@@ -163,8 +167,11 @@ def _online_html(online_lookup):
     if status == "found":
 
         confidence = online_lookup.get("confidence", "medium")
-        label = CONFIDENCE_LABELS.get(confidence, CONFIDENCE_LABELS["medium"])
-        note = online_lookup.get("confidence_note") or ""
+        label = tr(CONFIDENCE_KEYS.get(confidence, "conf_medium"))
+        note = (
+            online_lookup.get("confidence_note") or ""
+            if current_language() == "en" else ""
+        )
 
         title = online_lookup.get("title", "")
         link = _safe_link(online_lookup.get("url"), title) or _text(title)
@@ -206,7 +213,7 @@ def _online_html(online_lookup):
 
         if alternatives:
             html += (
-                '<p class="note">Other articles: '
+                f'<p class="note">{_text(tr("other"))}: '
                 + " &middot; ".join(alternatives)
                 + "</p>"
             )
@@ -215,26 +222,18 @@ def _online_html(online_lookup):
 
     if status == "error":
         return (
-            '<p class="note">Could not reach Microsoft Learn (no internet '
-            "connection, or it is blocked). The advice above comes from the "
-            "built-in database and still applies.</p>"
-            f'<p class="note">Technical reason: '
+            f'<p class="note">{_text(tr("offline"))}</p>'
+            f'<p class="note">{_text(tr("reason"))}: '
             f"{_text(online_lookup.get('error', ''))}</p>"
         )
 
     if status == "no_match":
-        return (
-            '<p class="note">No Microsoft Learn article was found for this '
-            "exact event.</p>"
-        )
+        return f'<p class="note">{_text(tr("no_match"))}</p>'
 
     if status == "skipped":
-        return (
-            '<p class="note">Online lookup was skipped to keep the analysis '
-            "fast.</p>"
-        )
+        return f'<p class="note">{_text(tr("skipped"))}</p>'
 
-    return '<p class="note">No online lookup was performed.</p>'
+    return f'<p class="note">{_text(tr("none"))}</p>'
 
 
 def _error_codes_html(analysis):
@@ -257,8 +256,9 @@ def _error_codes_html(analysis):
     )
 
     return (
-        "<h4>Error codes found</h4>"
-        f"<table><tr><th>Code</th><th>Meaning</th></tr>{rows}</table>"
+        f"<h4>{_text(tr('codes'))}</h4>"
+        f"<table><tr><th>{_text(tr('code'))}</th>"
+        f"<th>{_text(tr('meaning'))}</th></tr>{rows}</table>"
     )
 
 
@@ -269,7 +269,7 @@ def _details_html(event, analysis):
     message = event.get("Message", "")
 
     if message:
-        parts.append(f"<h4>Message from Windows</h4><pre>{_text(message)}</pre>")
+        parts.append(f"<h4>{_text(tr('message'))}</h4><pre>{_text(message)}</pre>")
 
     parts.append(_error_codes_html(analysis))
 
@@ -280,7 +280,7 @@ def _details_html(event, analysis):
             f"<li>{_text(format_event_data_item(item, index))}</li>"
             for index, item in enumerate(event_data, start=1)
         )
-        parts.append(f"<h4>Event data</h4><ul>{items}</ul>")
+        parts.append(f"<h4>{_text(tr('data'))}</h4><ul>{items}</ul>")
 
         if not message:
             parts.append(
@@ -290,19 +290,28 @@ def _details_html(event, analysis):
             )
 
     facts = [
-        ("Computer", event.get("Computer", "")),
-        ("Log", event.get("Channel", "")),
-        ("Level", event.get("LevelName", "")),
-        ("Time (latest)", event.get("Time", "")),
+        (tr("computer"), event.get("Computer", "")),
+        (tr("log"), event.get("Channel", "")),
+        (tr("level"), event.get("LevelName", "")),
+        (tr("time"), event.get("Time", "")),
     ]
     rows = "".join(
-        f"<tr><th>{_text(name)}</th><td>{_text(value)}</td></tr>"
+        f"<tr><th>{_text(name)}</th>"
+        f'<td><bdi dir="ltr">{_text(value)}</bdi></td></tr>'
         for name, value in facts
         if value
     )
-    parts.append(f"<h4>Event</h4><table>{rows}</table>")
+    parts.append(f"<h4>{_text(tr('event'))}</h4><table>{rows}</table>")
 
     return "".join(parts)
+
+
+def _name(analysis, event):
+
+    if not analysis.get("known", True):
+        return f"{tr('unknown')} ({event.get('Source', '')} {event.get('EventID', '')})"
+
+    return pick(analysis, "name") or tr("unknown")
 
 
 def _card_html(group, number):
@@ -311,58 +320,87 @@ def _card_html(group, number):
     analysis = event.get("Analysis") or {}
     severity = str(analysis.get("severity_text", "LOW"))
     css = _severity_class(severity)
-    known = analysis.get("known", True)
-
-    name = analysis.get("name") or "Unknown event"
-
-    if not known:
-        name = f"Unknown event ({event.get('Source', '')} {event.get('EventID', '')})"
 
     count = group["count"]
-    occurrence = "once" if count == 1 else f"{count} times"
+    occurrence = tr("once") if count == 1 else tr("times", n=count)
     when = ""
 
-    if count > 1 and group["first_time"] and group["last_time"]:
-        when = f" · first {group['first_time']} · last {group['last_time']}"
-    elif group["last_time"]:
-        when = f" · {group['last_time']}"
+    def stamp(value):
+        return f'<bdi dir="ltr">{_text(value)}</bdi>'
 
-    solutions = analysis.get("solutions") or []
+    if count > 1 and group["first_time"] and group["last_time"]:
+        when = (
+            f" · {_text(tr('first'))} {stamp(group['first_time'])}"
+            f" · {_text(tr('last'))} {stamp(group['last_time'])}"
+        )
+    elif group["last_time"]:
+        when = f" · {stamp(group['last_time'])}"
+
+    solutions = pick(analysis, "solutions") or []
     solutions_html = (
-        "<h4>What to do</h4><ol>"
+        f"<h4>{_text(tr('todo'))}</h4><ol>"
         + "".join(f"<li>{_text(item)}</li>" for item in solutions)
         + "</ol>"
         if solutions else ""
     )
 
+    verified = _safe_link(analysis.get("reference"), tr("official"))
+    verified_html = (
+        f'<p class="note">{verified} ({_text(tr("checked"))} '
+        f"<bdi dir=\"ltr\">{_text(analysis.get('verified', ''))}</bdi>)</p>"
+        if verified else ""
+    )
+
     online_lookup = analysis.get("online_lookup") or {}
     reference = _safe_link(
         online_lookup.get("search_url") or analysis.get("search_url"),
-        "Search Microsoft Learn yourself",
+        tr("search"),
+    )
+
+    insights = analysis.get("insights") or []
+    insights_html = (
+        f"<h4>{_text(tr('says'))}</h4><ul>"
+        + "".join(f"<li>{_text(item)}</li>" for item in insights)
+        + "</ul>"
+        if insights else ""
     )
 
     basis = analysis.get("severity_basis")
     basis_html = (
-        f'<p class="note">Severity: {_text(basis)}.</p>' if basis else ""
+        f'<p class="note">{_text(basis)}.</p>'
+        if basis and current_language() == "en" else ""
     )
+
+    cause = pick(analysis, "cause") or ""
+    english_only = (
+        current_language() == "ar"
+        and not analysis.get("cause_ar")
+        and tr("no_text_ar")
+    )
+    cause_html = f"<p>{_text(cause)}</p>"
+
+    if english_only:
+        cause_html += f'<p class="note">{_text(tr("no_text_ar"))}</p>'
 
     return f"""
 <article class="card sev-{css}" id="problem-{number}">
   <header>
-    <span class="badge {css}">{_text(severity)}</span>
-    <h3>{_text(name)}</h3>
+    <span class="badge {css}">{_text(tr(severity) if severity in SEVERITY_ORDER else severity)}</span>
+    <h3>{_text(_name(analysis, event))}</h3>
   </header>
-  <p class="meta">Event {_text(event.get('EventID', ''))} ·
-    {_text(event.get('Source', ''))} · {_text(event.get('LevelName', ''))} ·
-    seen {occurrence}{_text(when)}</p>
-  <h4>What it means</h4>
-  <p>{_text(analysis.get('cause', ''))}</p>
+  <p class="meta">{_text(tr('event'))} <bdi>{_text(event.get('EventID', ''))}</bdi> ·
+    <bdi>{_text(event.get('Source', ''))}</bdi> · {_text(event.get('LevelName', ''))} ·
+    {_text(tr('seen'))} {_text(occurrence)}{when}</p>
+  <h4>{_text(tr('means'))}</h4>
+  {cause_html}
   {basis_html}
+  {insights_html}
   {solutions_html}
-  <h4>What Microsoft says</h4>
+  <h4>{_text(tr('microsoft'))}</h4>
+  {verified_html}
   <div class="learn">{_online_html(online_lookup)}
     <p class="note">{reference}</p></div>
-  <details><summary>Technical details (latest occurrence)</summary>
+  <details><summary>{_text(tr('details'))}</summary>
   {_details_html(event, analysis)}</details>
 </article>
 """
@@ -377,7 +415,7 @@ def _overview_html(groups, total):
         counts[_severity_class(analysis.get("severity_text")).upper()] += group["count"]
 
     chips = "".join(
-        f'<span class="chip"><strong>{counts[name]}</strong> {name.title()}</span>'
+        f'<span class="chip"><strong>{counts[name]}</strong> {_text(tr(name))}</span>'
         for name in SEVERITY_ORDER
         if counts[name]
     )
@@ -392,29 +430,40 @@ def _overview_html(groups, total):
     if urgent:
         items = "".join(
             f'<li><a href="#problem-{number}">'
-            f"{_text((group['latest'].get('Analysis') or {}).get('name') or 'Unknown event')}"
-            f"</a> &mdash; Event {_text(group['latest'].get('EventID', ''))}, "
+            f"{_text(_name(group['latest'].get('Analysis') or {}, group['latest']))}"
+            f"</a> &mdash; {_text(tr('event'))} "
+            f"<bdi>{_text(group['latest'].get('EventID', ''))}</bdi>, "
             f"{group['count']}&times;</li>"
             for number, group in urgent
         )
         start = (
-            '<div class="start"><strong>Start here</strong>'
+            f'<div class="start"><strong>{_text(tr("start"))}</strong>'
             f"<ol>{items}</ol></div>"
         )
     else:
         start = (
-            '<div class="start"><strong>No urgent problems found.</strong> '
-            "The events below are low severity.</div>"
+            f'<div class="start"><strong>{_text(tr("no_urgent"))}</strong> '
+            f"{_text(tr('low_only'))}</div>"
         )
 
     return (
-        f'<p class="sub">{total} event(s) in {len(groups)} kind(s) of problem, '
-        "worst first.</p>"
+        f'<p class="sub">{_text(tr("summary", events=total, kinds=len(groups)))}</p>'
         f'<div class="chips">{chips}</div>{start}'
     )
 
 
-def generate_html_report(events, output_dir=None):
+def generate_html_report(events, output_dir=None, language=None):
+    """Write event_report.html. language: "en" (default) or "ar"."""
+
+    token = set_language(language if language is not None else default_language())
+
+    try:
+        _write_report(events, output_dir)
+    finally:
+        reset_language(token)
+
+
+def _write_report(events, output_dir):
 
     output_dir = (
         get_reports_dir()
@@ -424,26 +473,33 @@ def generate_html_report(events, output_dir=None):
     output_dir.mkdir(parents=True, exist_ok=True)
 
     groups = group_for_report(events)
+    lang = current_language()
 
     if groups:
-        body = _overview_html(groups, len(events)) + "<h2>Problems</h2>" + "".join(
-            _card_html(group, number)
-            for number, group in enumerate(groups, start=1)
+        body = (
+            _overview_html(groups, len(events))
+            + f"<h2>{_text(tr('problems'))}</h2>"
+            + "".join(
+                _card_html(group, number)
+                for number, group in enumerate(groups, start=1)
+            )
         )
     else:
-        body = '<p class="sub">No events matched the selected filters.</p>'
+        body = f'<p class="sub">{_text(tr("no_events"))}</p>'
+
+    direction = "rtl" if lang == "ar" else "ltr"
 
     html = f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="{lang}" dir="{direction}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Windows Event Analyzer Report</title>
+<title>{_text(tr('title'))}</title>
 <style>{REPORT_STYLE}</style>
 </head>
 <body>
 <main>
-<h1>Windows Event Analyzer Report</h1>
+<h1>{_text(tr('title'))}</h1>
 {body}
 </main>
 </body>

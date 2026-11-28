@@ -156,6 +156,7 @@ EventAnalyzer
 │   ├── dashboard_charts.py      SVG charts for the dashboard
 │   ├── dashboard_generator.py   dashboard.html
 │   ├── database_loader.py       Loads and caches the JSON databases, custom folder
+│   ├── diagnostics.py           Support file written when a run fails
 │   ├── event_catalog.py         Finds a definition by Event ID and provider
 │   ├── event_channels.py        Supported logs (System, Application, Security)
 │   ├── event_data.py            Event Data field names and plain-language hints
@@ -166,10 +167,13 @@ EventAnalyzer
 │   ├── evtx_reader.py           Offline EVTX reader
 │   ├── exporters.py             CSV, JSON, combined XML and syslog output
 │   ├── health_score.py          Health score and its breakdown
+│   ├── i18n.py                  Report language (English / Arabic)
+│   ├── insights.py              Findings read from each event's own data
 │   ├── internet_lookup.py       Microsoft Learn lookup
 │   ├── message_formatter.py     Message text from the provider's message tables
 │   ├── paths.py                 Program, reports and user-data folders
 │   ├── recommendation_engine.py Priority actions from the rule results
+│   ├── reboot_analysis.py       Cause of each restart (41/6008/1001/1074)
 │   ├── remote_check.py          "Test connection" for a remote computer
 │   ├── remote_settings.py       Saved IP list and domain
 │   ├── remote_summary.py        Comparison page for several computers
@@ -346,6 +350,73 @@ produced; the CSV file is meant for that. For a PDF, open `event_report.html`
 or `dashboard.html` and use the browser's *Print to PDF* (print styles are
 included).
 
+## Event-specific findings and support file
+
+Besides the general advice for an Event ID, the report card has a **What this
+event says** section built from that event's own data: the blue-screen code
+and its name (Event 41), the service involved and the reason Windows gave
+(7000, 7001, 7009, 7011, 7023, 7024, 7031, 7034), newly installed services and
+whether they run from a suspicious folder (7045), the account, source address
+and reason of a failed logon (4625), the computer behind an account lockout
+(4740) and the component behind a DCOM warning (10016).
+
+If an analysis fails, the window shows the actual error and writes
+`diagnostics.txt` next to `error.log` in the reports folder (version, Windows,
+whether pywin32 is available, database size, the error). It contains no
+passwords, computer lists or event contents, so it is safe to send to support.
+
+## Automatic builds
+
+`.github/workflows/build.yml` runs the tests on Windows, builds the `.exe`,
+starts it once as a smoke test and uploads it with a SHA-256 checksum. Pushing
+a tag such as `v2.4.0` also publishes a GitHub release. Signing is not part of
+the workflow (it needs your certificate); sign locally with `build.bat` or add
+the certificate as a repository secret.
+
+## Why did it restart?
+
+The dashboard has a **Why did it restart?** card. Windows records one restart
+as several events (41, 6008, 1001, 1074); these are grouped and each restart
+gets one conclusion with a confidence level:
+
+| Conclusion | Evidence | Confidence |
+|---|---|---|
+| Blue screen (with stop code and its name) | non-zero `BugcheckCode` in Event 41, or Event 1001 | high |
+| Power forced off with the power button | `PowerButtonTimestamp` set | high |
+| Planned restart | Event 1074 nearby and nothing worse | high |
+| Power loss or hard hang | none of the above | medium (no software evidence) |
+
+Three or more restarts add a pattern note recommending hardware checks.
+
+## Arabic report
+
+Tick **Arabic report / التقرير بالعربية** in the window, or use
+`--language ar` on the command line (or set the environment variable
+`WEA_LANGUAGE=ar`). `event_report.html` is then right-to-left with Arabic
+headings, severity names and, for the most common events, Arabic explanations
+and steps (41, 6008, 10016, 7000, 7034, 7045, 55, 4625, 4740, 5719, 1129).
+Events without an Arabic entry show the English text with a note, and the
+event-specific findings ("What this event says") and the Microsoft Learn text
+stay in English. To add Arabic for another event, add `name_ar`, `cause_ar` and
+`solutions_ar` to its entry in `event_definitions.json`. The dashboard is still
+English.
+
+## Verified guidance and official links
+
+Entries that were checked against Microsoft's own documentation carry a
+`reference` (the official article) and a `verified` date. The report shows the
+link even offline. Currently verified: 41, 55, 129 (storage), 153, 157, 1129,
+5719, 6008, 7000, 7011 and 10016; 4625 and 4740 were reviewed against
+Microsoft's guidance but have no single official article. Add the same two
+fields to your own entries once you have checked them.
+
+## Alerts
+
+`--webhook https://...` posts a short summary (every computer, worst first)
+as `{"text": "..."}` JSON, which Microsoft Teams and Slack incoming webhooks
+accept. Only `https://` addresses (or localhost) are allowed. A failed webhook
+or e-mail is reported but does not change the exit code.
+
 ## Command line and scheduled runs
 
 Any argument starting with `-` runs without a window, also from the packaged
@@ -366,6 +437,8 @@ WindowsEventAnalyzer.exe --logs System,Application --hours 24 --export csv --qui
 | `--email-to`, `--email-from`, `--smtp host[:port]`, `--smtp-user` | Mail the dashboard of the lowest-scoring computer (STARTTLS; password from `WEA_SMTP_PASSWORD`) |
 | `--fail-below SCORE` | Exit code 1 when a health score is lower |
 | `--quiet` | Only result lines |
+| `--language ar` | Arabic event report |
+| `--webhook URL` | Post a summary to a Teams/Slack-style webhook |
 | `--check-update` | Look for a newer release and exit |
 
 Exit codes: `0` finished, `1` score below `--fail-below`, `2` bad arguments or
