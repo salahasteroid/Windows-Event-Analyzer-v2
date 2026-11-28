@@ -58,6 +58,7 @@ from modules.exporters import (
     normalize_export_formats
 )
 from modules.internet_lookup import get_search_url, lookup_events
+from modules.reboot_analysis import analyze_reboots
 from modules.security_summary import summarize_security
 from modules.time_range import resolve_time_range
 from modules.unknown_events import write_unknown_template
@@ -83,6 +84,7 @@ def main(
     export_formats=None,
     xml_mode="per_event",
     syslog=None,
+    language=None,
 ):
     """Collect, analyze and report.
 
@@ -652,6 +654,7 @@ def main(
     generate_html_report(
         report_events,
         output_dir=report_dir,
+        **({"language": language} if language else {}),
     )
 
     generate_dashboard(
@@ -663,6 +666,7 @@ def main(
         score_breakdown=health_details,
         trends=trends,
         security_summary=security,
+        reboots=analyze_reboots(report_events),
     )
 
     exported = export_events(
@@ -733,6 +737,7 @@ def main(
 
     return {
         "computer": remote_options.get("computer") or "local",
+        "restarts": len(analyze_reboots(report_events)),
         "logs": list(selected_logs),
         "health_score": health_score,
         "event_count": len(report_events),

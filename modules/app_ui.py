@@ -1,4 +1,5 @@
 import os
+import os
 import queue
 import threading
 import traceback
@@ -198,6 +199,12 @@ class EventAnalyzerApp:
             self.log_vars[log_name] = variable
             self.log_checkbuttons.append(checkbutton)
         self.selected_logs = ("System",)
+        self.arabic_report = BooleanVar(value=False)
+        Checkbutton(
+            logs_frame,
+            text="Arabic report / التقرير بالعربية",
+            variable=self.arabic_report,
+        ).pack(side="right")
 
         remote_frame = LabelFrame(
             root,
@@ -522,6 +529,9 @@ class EventAnalyzerApp:
             )
             return
         self.selected_logs = selected_logs
+        os.environ["WEA_LANGUAGE"] = (
+            "ar" if self.arabic_report.get() else "en"
+        )
 
         remote_username = self.remote_username.get().strip()
         remote_domain = self.remote_domain.get().strip()

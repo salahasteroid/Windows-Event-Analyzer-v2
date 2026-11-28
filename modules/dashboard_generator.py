@@ -198,6 +198,31 @@ def _security_html(summary):
     )
 
 
+def _reboots_html(reboots):
+
+    if not reboots:
+        return ""
+
+    rows = ""
+
+    for item in reboots[:10]:
+        evidence = " ".join(item.get("evidence", []))
+        rows += (
+            f"<li><strong>{_text(item.get('time', ''))}</strong> &mdash; "
+            f"{_text(item.get('conclusion', ''))} "
+            f"({_text(item.get('confidence', ''))} confidence). "
+            f"{_text(evidence)} <em>{_text(item.get('advice', ''))}</em></li>"
+        )
+
+    pattern = reboots[0].get("pattern")
+    pattern_html = f"<p><strong>{_text(pattern)}</strong></p>" if pattern else ""
+
+    return (
+        '<div class="card"><h2>Why did it restart?</h2>'
+        f"{pattern_html}<ul>{rows}</ul></div>"
+    )
+
+
 def _list_card(title, items):
 
     return (
@@ -215,7 +240,8 @@ def generate_dashboard(
     output_dir=None,
     score_breakdown=None,
     trends=None,
-    security_summary=None
+    security_summary=None,
+    reboots=None
 ):
 
     output_dir = (
@@ -282,6 +308,7 @@ def generate_dashboard(
     sections.append(_list_card("Recommendations", recommendations))
     sections.append(_trends_html(trends))
     sections.append(_security_html(security_summary))
+    sections.append(_reboots_html(reboots))
 
     sections.append(
         '<div class="grid"><div class="card"><h2>Top 10 Event IDs</h2>'
