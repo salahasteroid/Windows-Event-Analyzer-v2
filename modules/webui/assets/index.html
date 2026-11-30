@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows Event Analyzer</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+<div class="shell">
+  <nav class="side" id="side" aria-label="Main">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="9" fill="url(#lg)"/>
+        <path d="M7 19h4l3-8 4 12 3-7h4" fill="none" stroke="#fff" stroke-width="2.4"
+          stroke-linecap="round" stroke-linejoin="round"/>
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#7a5cff"/>
+        </linearGradient></defs>
+      </svg>
+      <div><b data-i18n="app_name">Event Analyzer</b><small id="version"></small></div>
+    </div>
+    <ul class="nav" id="nav"></ul>
+    <div class="side-foot">
+      <span id="admin-pill" class="pill"></span>
+    </div>
+  </nav>
+  <main id="main" tabindex="-1">
+    <div id="demo-banner" class="banner" hidden></div>
+    <div id="view"></div>
+  </main>
+</div>
+<aside id="drawer" class="drawer" aria-hidden="true" role="dialog" aria-modal="false"></aside>
+<div id="modal" class="modal" hidden></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="i18n.js"></script>
+<script src="icons.js"></script>
+<script src="charts.js"></script>
+<script src="ui.js"></script>
+<script src="home.js"></script>
+<script src="results.js"></script>
+<script src="other.js"></script>
+<script src="mock.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

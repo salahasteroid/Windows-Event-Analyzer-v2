@@ -13,8 +13,14 @@ a = Analysis(
         (str(project_dir / "database" / "event_definitions.json"), "database"),
         (str(project_dir / "database" / "error_codes.json"), "database"),
         (str(project_dir / "database" / "rules.json"), "database"),
+        # The graphical interface: HTML, CSS and JavaScript files.
+        (
+            str(project_dir / "modules" / "webui" / "assets"),
+            "modules/webui/assets",
+        ),
     ],
-    hiddenimports=[],
+    # pywebview picks its Windows engine (Edge WebView2) at run time.
+    hiddenimports=["webview", "webview.platforms.edgechromium", "clr"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

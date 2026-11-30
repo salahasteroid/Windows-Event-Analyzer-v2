@@ -62,6 +62,7 @@ from modules.reboot_analysis import analyze_reboots
 from modules.security_summary import summarize_security
 from modules.time_range import resolve_time_range
 from modules.unknown_events import write_unknown_template
+from modules.ui_payload import build_ui_payload
 from modules.event_levels import normalize_event_levels
 
 
@@ -651,6 +652,8 @@ def main(
 
     security = summarize_security(events)
 
+    reboots = analyze_reboots(report_events)
+
     generate_html_report(
         report_events,
         output_dir=report_dir,
@@ -666,7 +669,7 @@ def main(
         score_breakdown=health_details,
         trends=trends,
         security_summary=security,
-        reboots=analyze_reboots(report_events),
+        reboots=reboots,
     )
 
     exported = export_events(
@@ -737,7 +740,7 @@ def main(
 
     return {
         "computer": remote_options.get("computer") or "local",
-        "restarts": len(analyze_reboots(report_events)),
+        "restarts": len(reboots),
         "logs": list(selected_logs),
         "health_score": health_score,
         "event_count": len(report_events),
@@ -751,6 +754,19 @@ def main(
         "unknown_template": (
             str(template_path) if template_path is not None else None
         ),
+        "start_time": start_time.isoformat(),
+        "end_time": end_time.isoformat(),
+        "ui": build_ui_payload(
+            report_events,
+            health_details=health_details,
+            recommendations=smart_recommendations,
+            findings=correlation_results,
+            trends=trends,
+            security=security,
+            reboots=reboots,
+            start_time=start_time,
+            end_time=end_time,
+        ),
     }
 
 
@@ -762,13 +778,24 @@ if __name__ == "__main__":
 
         sys.exit(run_cli(sys.argv[1:], main))
     elif getattr(sys, "frozen", False):
-        from modules.app_ui import run_app
-
         initial_evtx = (
             sys.argv[1]
             if len(sys.argv) > 1
             else None
         )
-        run_app(main, initial_evtx)
+
+        from modules.webui.launcher import run_webview
+
+        # The modern window needs pywebview and the Edge WebView2 runtime;
+        # without them the classic window below still works.
+        try:
+            shown = run_webview(main, initial_evtx)
+        except Exception:
+            shown = False
+
+        if not shown:
+            from modules.app_ui import run_app
+
+            run_app(main, initial_evtx)
     else:
         main()

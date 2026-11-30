@@ -18,6 +18,7 @@ Version 2.1.0
 - [Project structure](#project-structure)
 - [Requirements](#requirements)
 - [Run as a standalone Windows app](#run-as-a-standalone-windows-app)
+  - [The window: screens](#the-window-screens)
 - [Build the executable](#build-the-executable)
 - [Run from source](#run-from-source)
 - [Usage](#usage)
@@ -134,7 +135,9 @@ collect events  ->  analyze each event  ->  evaluate rules  ->  score, trends  -
 EventAnalyzer
 │
 ├── main.py                      Entry point: the analysis run. The packaged
-│                                .exe starts the window (modules/app_ui.py)
+│                                .exe opens the modern window
+│                                (modules/webui); the classic Tkinter window
+│                                (modules/app_ui.py) is the fallback
 ├── build.bat                    Builds dist\WindowsEventAnalyzer.exe
 ├── WindowsEventAnalyzer.spec    PyInstaller settings (bundled data, version)
 ├── version_info.txt             File properties of the .exe (keep in step with
@@ -183,10 +186,18 @@ EventAnalyzer
 │   ├── security_summary.py      Failed logons, lockouts, account changes
 │   ├── time_range.py            Time range handling
 │   ├── trend_engine.py          Run history and comparison
+│   ├── ui_payload.py            Data the Results screen draws (cards, charts)
 │   ├── unknown_events.py        Template for events without a definition
 │   ├── update_check.py          Optional "is there a newer release" check
 │   ├── version.py               Version number
-│   └── xml_exporter.py          XML export
+│   ├── xml_exporter.py          XML export
+│   └── webui                    The modern window (pywebview + Edge WebView2)
+│       ├── api.py               What the screens can ask Python to do
+│       ├── runner.py            Runs local, file and multi-PC analyses
+│       ├── store.py             Settings and run history (no passwords)
+│       ├── scheduler.py         Creates the Task Scheduler job
+│       ├── launcher.py          Opens the window
+│       └── assets               index.html, CSS and JavaScript (offline)
 │
 ├── tests                        Automated tests (pytest)
 │
@@ -209,14 +220,37 @@ EventAnalyzer
 # Run as a standalone Windows app
 
 Run `WindowsEventAnalyzer.exe` on the target PC. The window lets you analyze
-the local System log, open an offline EVTX file, filter by event level, set a
-time range, or query remote PCs.
+this PC, open an offline EVTX file, set a time range, choose the logs, or
+query other PCs.
+
+The window is a modern page shown inside a desktop window (pywebview with the
+Microsoft Edge WebView2 runtime, which is part of current Windows 10/11). If
+it cannot start, the classic window opens instead, so the app always works.
 
 To open an EVTX file directly:
 
 ```cmd
 WindowsEventAnalyzer.exe "C:\Logs\System.evtx"
 ```
+
+## The window: screens
+
+| Screen | What it does |
+|---|---|
+| **Home** | Three cards (This PC, A saved file, Other PCs), time chips (1 hour, 24 hours, 7 days, 30 days, custom), log toggles with icons and one big **Analyze** button. |
+| **Progress** | Animated ring, four plain-language steps (reading logs, checking Microsoft Learn, finding causes, building reports), event counter, **Cancel** and an optional technical log. |
+| **Results** | Colored health gauge, events-by-importance donut, events-over-time chart, **Fix these first** cards, the *Why did it restart?* card, the Security card, *What we noticed*, and the full problem list with search and filters. Click a problem for a side panel with what happened, numbered steps, the Microsoft article with its confidence label, **Copy steps** and **This is normal, hide it**. |
+| **History** | Every analysis is saved (last 30). Score trend line, open an old result, tick two runs to see what is new, worse, better or gone. |
+| **Computers** | One tile per PC (green, amber or red from its last scan), add or remove addresses, sign-in form, **Test connection** and **Scan all**. The password is kept for the session only. |
+| **Settings** | Arabic / English, automatic / light / dark theme, a form to add your own event explanation, e-mail and webhook alerts, **Schedule this scan** (creates a Windows Task Scheduler job) and an update check. |
+| **First run** | A short welcome, an administrator check (the Security log needs it) with a **Restart as administrator** button, and the language choice. Reopen it from Settings. |
+
+Colors are never the only signal: every state also has an icon and a word.
+The interface works offline, supports Arabic right-to-left, high-DPI screens
+and keyboard use (Tab, Enter, Esc).
+
+To preview the screens in an ordinary browser with sample data, open
+`modules/webui/assets/index.html?demo` (nothing is scanned in that mode).
 
 ## Remote PCs
 
@@ -369,7 +403,7 @@ passwords, computer lists or event contents, so it is safe to send to support.
 
 `.github/workflows/build.yml` runs the tests on Windows, builds the `.exe`,
 starts it once as a smoke test and uploads it with a SHA-256 checksum. Pushing
-a tag such as `v2.4.0` also publishes a GitHub release. Signing is not part of
+a tag such as `v2.5.0` also publishes a GitHub release. Signing is not part of
 the workflow (it needs your certificate); sign locally with `build.bat` or add
 the certificate as a repository secret.
 
@@ -751,8 +785,10 @@ several remote computers is `reports\remote\summary.html`.
 | Microsoft Learn answers (30-day cache) | `%LOCALAPPDATA%\WindowsEventAnalyzer\cache\learn_lookup.json` | same |
 | Saved IP list and domain | `%LOCALAPPDATA%\WindowsEventAnalyzer\remote_targets.json` | same |
 | Your own database files | `%LOCALAPPDATA%\WindowsEventAnalyzer\database\` | the `database` folder |
+| Window settings (language, theme, hidden problems, alert settings) | `%LOCALAPPDATA%\WindowsEventAnalyzer\ui_settings.json` | same |
+| History of analyses shown in the window | `%LOCALAPPDATA%\WindowsEventAnalyzer\history\` | same |
 
-The window has **Open Reports Folder** and **Open Dashboard** buttons.
+The Results screen has **Dashboard**, **Full report** and **Reports folder** buttons. Passwords are never written to disk.
 
 ---
 
